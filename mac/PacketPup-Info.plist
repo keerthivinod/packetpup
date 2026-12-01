@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>io.github.keerthivinod.packetpup</string>
+  <key>CFBundleName</key><string>PacketPup</string>
+  <key>CFBundleDisplayName</key><string>PacketPup</string>
+  <key>CFBundleExecutable</key><string>PacketPup</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+  <key>CFBundleVersion</key><string>__BUILD__</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>MIT licence. github.com/keerthivinod/packetpup</string>
+  <key>NSLocationUsageDescription</key><string>macOS hides Wi-Fi access point IDs (BSSIDs) unless Location is allowed. PacketPup needs them to tell your access points apart. Your location is never stored or sent anywhere.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>macOS hides Wi-Fi access point IDs (BSSIDs) unless Location is allowed. PacketPup needs them to tell your access points apart. Your location is never stored or sent anywhere.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Hold the pet and talk to it. Audio is transcribed on this Mac and never saved.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Turns your spoken questions into text. On-device recognition is used when available.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>PacketPup pings your router and lists devices that announce themselves on your network (AirPlay, printers, smart home). Nothing leaves this Mac.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_airplay._tcp</string><string>_raop._tcp</string><string>_googlecast._tcp</string><string>_ipp._tcp</string>
+    <string>_printer._tcp</string><string>_pdl-datastream._tcp</string><string>_smb._tcp</string><string>_afpovertcp._tcp</string>
+    <string>_companion-link._tcp</string><string>_hap._tcp</string><string>_homekit._tcp</string><string>_spotify-connect._tcp</string>
+    <string>_sonos._tcp</string><string>_ssh._tcp</string><string>_http._tcp</string><string>_device-info._tcp</string>
+    <string>_sleep-proxy._udp</string><string>_matter._tcp</string><string>_amzn-wplay._tcp</string>
+    <string>_androidtvremote2._tcp</string><string>_workstation._tcp</string><string>_scanner._tcp</string><string>_rdlink._tcp</string>
+  </array>
+</dict>
+</plist>

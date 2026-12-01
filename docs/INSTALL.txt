@@ -1,0 +1,25 @@
+PacketPup - install
+
+1. Drag PacketPup into the Applications folder (the shortcut next to it).
+2. Open Applications and double-click PacketPup.
+3. The first time, macOS blocks it ("Apple could not verify..." or "cannot verify the developer"). Click Done.
+   Then open System Settings > Privacy & Security, scroll down, click "Open Anyway", then confirm with your
+   password or Touch ID. You only do this once. (The app is open source and not yet notarized by Apple.)
+   If "Open Anyway" does not appear, open Terminal and run:
+       xattr -dr com.apple.quarantine /Applications/PacketPup.app
+   then double-click PacketPup again.
+4. In the welcome window: choose your pet, name your site, click "Allow Location".
+   macOS hides Wi-Fi access point IDs unless Location is allowed. Your location is never stored or sent.
+
+5. AI is optional. Everything works without it. To ask the pet free-form questions, open the pet menu >
+   Settings > Brain, pick Google Gemini, ChatGPT, Claude or OpenRouter, click "Get a key", paste the key,
+   then "Save and test". Gemini's key is free with a Google account. ChatGPT Plus and Claude Pro chat plans
+   cannot be used by other apps; those companies need an API key with a little credit.
+   For answers with no internet at all, install Ollama (ollama.com) and pick "Local model".
+
+Requires macOS 13 Ventura or newer, Apple Silicon or Intel. Nothing else to install.
+
+Using it: click the pet for the dashboard, hold it to talk, double-click to pat it, right-click for the menu.
+Uninstall: quit PacketPup, delete it from Applications, and delete ~/Library/Application Support/PacketPup.
+
+Source, help and updates: https://github.com/keerthivinod/packetpup

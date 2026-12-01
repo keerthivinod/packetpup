@@ -1,0 +1,25 @@
+# build output
+build/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Local personal install from before PacketPup (telemetry and site data). Never publish.
+/netpet_core.py
+/netpet_daemon.py
+/netpet_cli.py
+/config.json
+/data/
+/memory/
+/app/
+/install/
+/hermes/
+/personal-backup/
+/mac/NetPet.swift
+/mac/Info.plist
+/mac/build.sh
+/docs/PERSONAL_SETUP.md
+/docs/RESUME.md
+/docs/gemini_original_prompt.md
+/docs/pet_moods.png

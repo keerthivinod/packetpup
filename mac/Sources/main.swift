@@ -37,7 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         Paths.ensure()
         installSignalHandlers()
-        settings.onSaved = { [weak self] in self?.applySettings() }   // rename / new look shows at once
+        settings.onSaved = { [weak self] in self?.applySettings() }
+        settings.onMailPasswordChanged = { [weak self] in
+            guard let s = self else { return }
+            s.engine.stop()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { s.engine.start() }
+        }   // rename / new look shows at once
         runEngine(["init"]) { [weak self] _ in
             self?.engine.start()
             // config can request login start (used by setup scripts and migrations)
@@ -95,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: UI construction
 
     func buildPanel() {
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 250, height: 260),
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 250, height: 300),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -117,6 +122,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         host.onMoved = { [weak self] in
             if let o = self?.panel.frame.origin { UserDefaults.standard.set([o.x, o.y], forKey: "petOrigin") }
+        }
+        host.onDrag = { [weak self] d in self?.pet.dragging = d }
+        pet.techie.onQuip = { [weak self] text in
+            // the director runs inside a view update; publish on the next run-loop turn, never over a real alert
+            DispatchQueue.main.async {
+                guard let s = self, s.pet.bubble == nil else { return }
+                s.showBubble(text, secs: 4.5)
+            }
         }
         host.onMenu = { [weak self] e in
             guard let s = self else { return }
@@ -651,6 +664,69 @@ if CommandLine.arguments.count > 2 && CommandLine.arguments[1] == "--snapshot" {
                 try? png.write(to: dir.appendingPathComponent(name))
                 print("wrote \(name)")
             }
+        }
+        // IT guy: every act, frozen at a telling moment, on dark and light desktops
+        let acts: [(TAct, Double)] = [(.idle, 1), (.sip, 2.5), (.phone, 3.5), (.stretch, 2), (.lookAround, 1.2), (.glasses, 0.9),
+            (.walk, 0.2), (.scan, 1), (.startle, 0.2), (.scratch, 1), (.ponder, 1), (.aha, 1.2), (.typing, 2), (.approve, 1),
+            (.waiting, 3), (.sendMail, 1.3), (.frustrated, 1), (.frustratedDesk, 1), (.headDesk, 1), (.panic, 1),
+            (.celebrate, 0.4), (.happy, 0.5), (.listen, 1), (.think, 1), (.sleepDesk, 1), (.dangle, 1), (.watchful, 1)]
+        func snapPose(_ a: TAct, _ u: Double) -> TPose {
+            var p = Techie.pose(a, u: u, t: 10 + u, walking: a == .scan, dir: 1)
+            if a == .happy { p.hearts = 0.5 }
+            return p
+        }
+        for (bg, name) in [(Color(red: 0.16, green: 0.18, blue: 0.22), "techie_dark.png"), (Color(white: 0.93), "techie_light.png")] {
+            let grid = VStack(alignment: .leading, spacing: 6) {
+                ForEach(0..<5, id: \.self) { row in
+                    HStack(spacing: 6) {
+                        ForEach(0..<6, id: \.self) { col in
+                            let k = row * 6 + col
+                            if k < acts.count {
+                                let (a, u) = acts[k]
+                                VStack(spacing: 2) {
+                                    TechieView(p: snapPose(a, u), t: 10 + u, mood: a == .panic ? "CRITICAL" : (a.seated ? "SICK" : "CALM"))
+                                        .frame(width: 176, height: 182)
+                                    Text(a.rawValue).font(.system(size: 11, weight: .bold)).foregroundColor(.gray)
+                                }
+                            }
+                        }
+                    }
+                }
+            }.padding(12).background(bg)
+            save(grid, name)
+        }
+        let walkStrip = HStack(spacing: 0) {
+            ForEach(0..<8, id: \.self) { k in
+                TechieView(p: Techie.pose(.walk, u: 0, t: Double(k) * 0.075, dir: 1), t: Double(k) * 0.075, mood: "CALM")
+                    .frame(width: 120, height: 182)
+            }
+        }.padding(8).background(Color(red: 0.16, green: 0.18, blue: 0.22))
+        save(walkStrip, "techie_walk.png")
+        save(PetView(m: { let p = PetModel(); p.speciesID = "techie"; p.name = "Ravi"; p.mood = "SICK"
+                          p.bubble = "Found it: LAN Backhaul."; p.level = 3; return p }())
+            .background(Color(red: 0.16, green: 0.18, blue: 0.22)), "techie_pet.png")
+        if CommandLine.arguments.count > 3 && CommandLine.arguments[3] == "techie" {
+            // story check: drive the director through one incident and print what he does
+            let d = TechieDirector()
+            var quips: [String] = []
+            d.onQuip = { quips.append($0) }
+            var i = TechieInputs(); i.provider = "NetCare"; i.hour = 11
+            var lastAct = ""
+            let t0 = 1000.0
+            let sentEpoch = Date().timeIntervalSince1970 + 34
+            for k in 0..<400 {
+                let s = Double(k) * 0.25
+                i.mood = s < 5 ? "CALM" : (s < 70 ? "SICK" : "CALM")
+                i.fault = (s >= 5 && s < 70) ? "LAN Backhaul" : ""
+                i.emailPending = (s >= 24 && s < 34) ? 1 : 0
+                i.lastSent = s >= 34 ? sentEpoch : nil
+                if s >= 80 && s < 84 { i.listening = true } else { i.listening = false }
+                if s >= 90 && s < 91 { i.heartsAge = s - 90 } else { i.heartsAge = 99 }
+                _ = d.pose(i, t: t0 + s)
+                if d.act.rawValue != lastAct { print(String(format: "t=%5.1fs  %@", s, d.act.rawValue)); lastAct = d.act.rawValue }
+            }
+            print("quips:", quips)
+            exit(0)
         }
         let moods = ["CALM", "SNIFFING", "AGITATED", "SICK", "CRITICAL", "OFFLINE"]
         let strip = VStack(alignment: .leading, spacing: 12) {

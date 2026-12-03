@@ -125,6 +125,7 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             Text(pet.headline).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+            EmailCard(pending: ((s["email"] as? [String: Any])?["pending"] as? Int) ?? 0, petName: pet.name)
             tiles
             charts
             if let f = s["findings"] as? [String], !f.isEmpty {
@@ -299,5 +300,70 @@ struct DashboardView: View {
             Button("Quit", action: actions.quit)
         }
         .controlSize(.small)
+    }
+}
+
+
+/// A problem report the pet wrote and is waiting for you to approve.
+struct EmailCard: View {
+    let pending: Int
+    let petName: String
+    @State private var items: [[String: Any]] = []
+    @State private var busy = ""
+    @State private var showBody = false
+
+    var body: some View {
+        Group {
+            if let m = items.first {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("✉️ \(petName) wrote an email").font(.system(size: 12, weight: .bold))
+                        Spacer()
+                        if items.count > 1 { Text("+\(items.count - 1) more").font(.caption).foregroundColor(.secondary) }
+                    }
+                    Text((m["subject"] as? String) ?? "").font(.system(size: 11, weight: .semibold))
+                    let to = (m["to"] as? [String]) ?? []
+                    Text("To: " + (to.isEmpty ? "nobody yet (set it in Settings > Email)" : to.joined(separator: ", ")))
+                        .font(.system(size: 10)).foregroundColor(to.isEmpty ? .orange : .secondary)
+                    if let err = m["error"] as? String { Text("⚠️ " + err).font(.system(size: 10)).foregroundColor(.orange) }
+                    DisclosureGroup("Show the email", isExpanded: $showBody) {
+                        ScrollView { Text((m["body"] as? String) ?? "").font(.system(size: 10, design: .monospaced))
+                            .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
+                            .frame(height: 150)
+                    }.font(.system(size: 11))
+                    HStack {
+                        let direct = ((Config.load()["email"] as? [String: Any])?["method"] as? String) == "smtp"
+                        if direct { Button("Send") { act(["email", "send", id(m), "--json"]) }.keyboardShortcut(.defaultAction) }
+                        Button(direct ? "Open in Mail" : "Open in Mail to send") {
+                            openMailDraft(to: to.joined(separator: ","), cc: ((m["cc"] as? [String]) ?? []).joined(separator: ","),
+                                          subject: (m["subject"] as? String) ?? "", body: (m["body"] as? String) ?? "")
+                            act(["email", "mark-sent", id(m), "--json"])
+                        }
+                        Button("Discard", role: .destructive) { act(["email", "discard", id(m), "--json"]) }
+                        Text(busy).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.blue.opacity(0.35)))
+            }
+        }
+        .onAppear(perform: load)
+        .onChange(of: pending) { _ in load() }
+    }
+
+    func id(_ m: [String: Any]) -> String { (m["id"] as? String) ?? "" }
+
+    func load() {
+        let o: [String: Any] = readJSON(Paths.data.appendingPathComponent("outbox.json")) ?? [:]
+        items = ((o["items"] as? [[String: Any]]) ?? []).filter { ($0["status"] as? String) == "pending" }.reversed()
+    }
+
+    func act(_ args: [String]) {
+        busy = "…"
+        runEngine(args) { out in
+            busy = (lastJSON(out)?["speak"] as? String) ?? ""
+            load()
+        }
     }
 }

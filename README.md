@@ -8,12 +8,16 @@ and it tells you the exact second and the layer that failed: Wi-Fi, local networ
 
 Everything runs on your Mac. No account, no cloud, no tracking. An AI brain is optional.
 
+![IT guy](docs/screenshots/it_guy.png)
+
 ![moods](docs/screenshots/moods.png)
 
 ## Features
 
 | | |
 |---|---|
+| **IT guy character** | A hand-animated technician (vector, no assets): sips coffee and checks his phone when all is well, jumps when something breaks, paces and scratches his head while he investigates, gets the "aha" bulb, sits at his desk to write the report, sends it, waits, gets visibly frustrated if it drags on, and celebrates when it's fixed. Or pick one of 10 animals |
+| **Problem reports by email** | When a serious problem lasts (10 min by default) the pet writes an email with the time, place and measurements. You review and send it, it opens in your Mail app, or it goes out automatically (Gmail, Outlook, iCloud, Yahoo, Zoho or any SMTP server). Sends a "resolved" follow-up. One report per problem, at most 4 a day |
 | **Living status** | 5 moods (calm, sniffing, agitated, sick, critical), 10 pets to choose from, wanders along your screen when all is well; walking speed follows your network speed |
 | **Talk to it** | Hold the pet (or press ⌥⌘T) and ask. On-device speech recognition; answers out loud. It never listens to itself |
 | **Dashboard** | Click the pet: live signal and delay charts, health tiles, one-tap actions, a typed "Ask" box |

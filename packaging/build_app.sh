@@ -70,7 +70,7 @@ for a in "${ARCHS[@]}"; do
   if [[ "$a" == "$HOST_ARCH" || "${PUP_TEST_OTHER_ARCH:-0}" == "1" ]]; then
     PUP_HOME="$TMP/home-$a" arch -"$a" "$PY" "$APP/Contents/Resources/engine/cli.py" version
     # every engine module must import (a missing file once shipped a dead engine)
-    PUP_HOME="$TMP/home-$a" arch -"$a" "$PY" -c "import sys; sys.path.insert(0, '$APP/Contents/Resources/engine'); import core, extras, tools, cli, daemon; print('engine modules OK ($a)')" || { echo "FAILED: engine import ($a)"; exit 1; }
+    PUP_HOME="$TMP/home-$a" arch -"$a" "$PY" -c "import sys; sys.path.insert(0, '$APP/Contents/Resources/engine'); import core, extras, tools, cli, daemon, mailer; print('engine modules OK ($a)')" || { echo "FAILED: engine import ($a)"; exit 1; }
   fi
 done
 find "$APP" -name "__pycache__" -type d -prune -exec rm -rf {} +

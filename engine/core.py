@@ -72,6 +72,10 @@ DEFAULT_CONFIG = {
     "notifications": True,
     "devices": {"track": True, "alert_new": True, "interval_s": 300},
     "speedtest": {"auto_daily": False, "hour": 3},
+    # problem reports by email (off until the user fills in Settings > Email)
+    "email": {"enabled": False, "mode": "approve", "method": "mailapp", "to": "", "cc": "", "from_name": "",
+              "smtp_preset": "gmail", "smtp_host": "", "smtp_port": 587, "smtp_user": "", "min_minutes": 10,
+              "recovery_minutes": 5, "send_recovery": True, "cooldown_hours": 6, "daily_max": 4},
     "brain": {"provider": "auto", "base_url": "http://localhost:11434/v1", "model": "", "hermes_cmd": "", "timeout_s": 120},
     "ping_interval_s": 15,
     "wifi_interval_s": 30,

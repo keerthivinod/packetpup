@@ -16,6 +16,7 @@ struct Species {
 }
 
 let allSpecies: [Species] = [
+    Species(id: "techie", title: "IT guy", rest: "🧑🏽‍💻", move: "🧑🏽‍💻"),   // vector-drawn, see Techie.swift
     Species(id: "dog", title: "Dog", rest: "🐶", move: "🐕"),
     Species(id: "cat", title: "Cat", rest: "🐱", move: "🐈"),
     Species(id: "fox", title: "Fox", rest: "🦊", move: "🦊"),
@@ -28,7 +29,7 @@ let allSpecies: [Species] = [
     Species(id: "robot", title: "Robot", rest: "🤖", move: "🤖"),
 ]
 
-func species(_ id: String) -> Species { allSpecies.first { $0.id == id } ?? allSpecies[0] }
+func species(_ id: String) -> Species { allSpecies.first { $0.id == id } ?? allSpecies[1] }
 
 func moodColor(_ m: String) -> Color {
     switch m {
@@ -56,6 +57,22 @@ final class PetModel: ObservableObject {
     @Published var levelProgress = 0.0
     @Published var state: [String: Any] = [:]
     @Published var history: [HistoryPoint] = []
+    @Published var dragging = false
+    let techie = TechieDirector()
+
+    func techieInputs(heartsAge: Double) -> TechieInputs {
+        let em = state["email"] as? [String: Any] ?? [:]
+        var i = TechieInputs()
+        i.mood = mood; i.fault = (state["primary_fault"] as? String) ?? ""
+        i.walking = walking; i.facingRight = facingRight; i.listening = listening; i.thinking = thinking
+        i.heartsAge = heartsAge; i.dragging = dragging
+        i.emailPending = (em["pending"] as? Int) ?? 0
+        i.lastSent = em["last_sent_ts"] as? Double
+        i.emailEnabled = (em["enabled"] as? Bool) ?? false
+        i.provider = (state["provider_name"] as? String) ?? "your IT provider"
+        i.hour = Calendar.current.component(.hour, from: Date())
+        return i
+    }
 }
 
 struct HistoryPoint: Identifiable {
@@ -161,12 +178,21 @@ struct PetView: View {
                     .frame(maxWidth: 236)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            TimelineView(.periodic(from: .now, by: (m.mood == "CALM" && !m.walking) ? 0.1 : 0.05)) { ctx in
-                PetBody(mood: m.mood, sp: species(m.speciesID), listening: m.listening, thinking: m.thinking,
-                        walking: m.walking, facingRight: m.facingRight,
-                        heartsAge: ctx.date.timeIntervalSince(m.heartsAt), t: ctx.date.timeIntervalSinceReferenceDate)
-            }
-            .frame(width: 110, height: 104)
+            Group { if m.speciesID == "techie" {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                    let t = ctx.date.timeIntervalSinceReferenceDate
+                    TechieView(p: m.techie.pose(m.techieInputs(heartsAge: ctx.date.timeIntervalSince(m.heartsAt)), t: t),
+                               t: t, mood: m.mood)
+                }
+                .frame(width: 176, height: 182)
+            } else {
+                TimelineView(.periodic(from: .now, by: (m.mood == "CALM" && !m.walking) ? 0.1 : 0.05)) { ctx in
+                    PetBody(mood: m.mood, sp: species(m.speciesID), listening: m.listening, thinking: m.thinking,
+                            walking: m.walking, facingRight: m.facingRight,
+                            heartsAge: ctx.date.timeIntervalSince(m.heartsAt), t: ctx.date.timeIntervalSinceReferenceDate)
+                }
+                .frame(width: 110, height: 104)
+            } }
             .help("\(m.headline)\nClick: dashboard · Hold: talk · Double-click: pat")
             HStack(spacing: 4) {
                 Text("\(m.name) · \(m.mood == "OFFLINE" ? "engine off" : m.mood.lowercased())")
@@ -177,7 +203,7 @@ struct PetView: View {
             .padding(.horizontal, 7).padding(.vertical, 2)
             .background(Capsule().fill(moodColor(m.mood).opacity(0.9)))
         }
-        .frame(width: 250, height: 260, alignment: .bottom)
+        .frame(width: 250, height: 300, alignment: .bottom)
     }
 }
 
@@ -189,7 +215,8 @@ final class PetHostingView: NSHostingView<PetView> {
     var onHoldEnd: (() -> Void)?
     var onMenu: ((NSEvent) -> Void)?
     var onMoved: (() -> Void)?
-    var isDragging = false
+    var onDrag: ((Bool) -> Void)?
+    var isDragging = false { didSet { if isDragging != oldValue { onDrag?(isDragging) } } }
     private var downAt: NSPoint = .zero
     private var originAt: NSPoint = .zero
     private var holdTimer: Timer?

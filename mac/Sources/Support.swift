@@ -160,6 +160,7 @@ func engineEnvironment() -> [String: String] {
     let bp = ((Config.load()["brain"] as? [String: Any])?["provider"] as? String) ?? "auto"
     let k = Brain.key(for: bp)
     if !k.isEmpty { env["PUP_API_KEY"] = k } else { env.removeValue(forKey: "PUP_API_KEY") }
+    if let m = Keychain.get("smtp_password"), !m.isEmpty { env["PUP_SMTP_PASSWORD"] = m } else { env.removeValue(forKey: "PUP_SMTP_PASSWORD") }
     return env
 }
 

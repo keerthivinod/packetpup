@@ -1306,6 +1306,69 @@ def cmd_sla(a, cfg):
         subprocess.Popen(["open", str(p)])
 
 
+# ------------------------------------------------------------------ email reports
+
+def cmd_email(a, cfg):
+    import mailer as M
+    o = M.load_outbox()
+    if a.action in ("list", "status"):
+        items = o["items"] if a.action == "list" else M.pending(o)
+        d = {"pending": len(M.pending(o)), "items": items[-20:], "settings": {k: v for k, v in M.cfg_email(cfg).items()}}
+        if _out(d, a.json):
+            return
+        if not items:
+            print("No emails waiting." if a.action == "status" else "Outbox is empty.")
+        for m in items[-20:]:
+            print("%s  %-8s %-8s %s  -> %s%s" % (m["id"], m["status"], m["kind"], m["subject"], ", ".join(m["to"]) or "(no recipient)",
+                                                ("  [" + m["error"] + "]") if m.get("error") else ""))
+        return
+    if a.action == "preview":
+        st = C.read_json(C.STATE_PATH, {}) or {}
+        ep = {"start": time.time() - 900, "fault": st.get("primary_fault") if st.get("primary_fault") not in (None, "None") else "Gateway Packet Loss",
+              "mood": st.get("mood"), "zone": st.get("zone_name"), "detail": (st.get("findings") or [None])[0]}
+        m = M.compose(a.kind or "problem", cfg, st, ep)
+        if _out(m, a.json):
+            return
+        print("To: %s\nCc: %s\nSubject: %s\n\n%s" % (", ".join(m["to"]) or "(not set)", ", ".join(m["cc"]), m["subject"], m["body"]))
+        return
+    if a.action == "test":
+        to = M.addrs(a.to) or M.addrs(M.cfg_email(cfg).get("to")) or M.addrs(M.cfg_email(cfg).get("smtp_user"))
+        m = {"id": "test", "to": to, "cc": [], "subject": "PacketPup test email",
+             "body": "This is a test from %s on %s. If you can read this, problem reports will reach you.\n\n-- \nSent with PacketPup."
+                     % (cfg.get("pet_name"), cfg.get("site_name"))}
+        ok, err = M.send(m, cfg)
+        d = {"ok": ok, "to": to, "error": err, "speak": ("Test email sent to %s." % ", ".join(to)) if ok else err}
+        if not _out(d, a.json):
+            print(d["speak"])
+        return
+    m = M.find(o, a.id or "")
+    if not m:
+        sys.exit("No email with id %s. See: packetpup email list" % a.id)
+    if a.action == "send":
+        if a.subject:
+            m["subject"] = a.subject
+        if a.body_file:
+            m["body"] = open(a.body_file, encoding="utf-8").read()
+        if a.to:
+            m["to"] = M.addrs(a.to)
+        if not m.get("to"):
+            m["to"] = M.addrs(M.cfg_email(cfg).get("to"))
+            m["cc"] = m.get("cc") or M.addrs(M.cfg_email(cfg).get("cc"))
+        ok = M.deliver(o, m, cfg)
+        d = {"ok": ok, "id": m["id"], "error": m.get("error"),
+             "speak": ("Sent to %s." % ", ".join(m["to"])) if ok else m.get("error")}
+    elif a.action == "mark-sent":      # handed to the user's Mail app
+        m.update(status="sent", sent=time.time(), sent_iso=C.now_iso(), via="mailapp", error=None)
+        M.save_outbox(o)
+        d = {"ok": True, "id": m["id"], "speak": "Marked as sent."}
+    else:                               # discard
+        m["status"] = "discarded"
+        M.save_outbox(o)
+        d = {"ok": True, "id": m["id"], "speak": "Discarded."}
+    if not _out(d, a.json):
+        print(d["speak"])
+
+
 # ------------------------------------------------------------------ main
 
 def main():
@@ -1351,6 +1414,10 @@ def main():
     p = sp.add_parser("checkup"); p.add_argument("--json", action="store_true")
     p = sp.add_parser("apinfo"); p.add_argument("--hours", type=float, default=1); p.add_argument("--json", action="store_true")
     p = sp.add_parser("linkq"); p.add_argument("--seconds", type=int, default=60); p.add_argument("--json", action="store_true")
+    p = sp.add_parser("email"); p.add_argument("action", nargs="?", default="status",
+                                               choices=["status", "list", "preview", "test", "send", "mark-sent", "discard"])
+    p.add_argument("id", nargs="?"); p.add_argument("--to"); p.add_argument("--subject"); p.add_argument("--body-file")
+    p.add_argument("--kind", choices=["problem", "resolved"]); p.add_argument("--json", action="store_true")
     p = sp.add_parser("sla"); p.add_argument("--month"); p.add_argument("--open", action="store_true"); p.add_argument("--json", action="store_true")
     a = ap.parse_args()
     {"status": cmd_status, "scan-here": cmd_scan_here, "why-drop": cmd_why_drop, "digest": cmd_digest, "aps": cmd_aps,
@@ -1358,7 +1425,7 @@ def main():
      "ask": cmd_ask, "speedtest": cmd_speedtest, "devices": cmd_devices, "report": cmd_report, "export": cmd_export,
      "progress": cmd_progress, "pat": cmd_pat, "brain-status": cmd_brain_status, "brain-test": cmd_brain_test, "brain-presets": cmd_brain_presets,
      "watch": cmd_watch, "trace": cmd_trace, "lan": cmd_lan, "apps": cmd_apps, "checkup": cmd_checkup,
-     "apinfo": cmd_apinfo, "linkq": cmd_linkq, "sla": cmd_sla,
+     "apinfo": cmd_apinfo, "linkq": cmd_linkq, "sla": cmd_sla, "email": cmd_email,
      "version": lambda a, c: print("%s %s" % (C.APP_NAME, C.APP_VERSION)),
      "init": lambda a, c: print("Memory files ready in %s" % C.MEM)}[a.cmd](a, cfg)
 

@@ -34,6 +34,23 @@ final class SettingsStore: ObservableObject {
     @Published var apiKey = ""
     @Published var brainStatus = ""
     @Published var launchAtLogin = false
+    // problem reports by email
+    @Published var emailEnabled = false
+    @Published var emailMode = "approve"
+    @Published var emailMethod = "mailapp"
+    @Published var emailTo = ""
+    @Published var emailCc = ""
+    @Published var emailFromName = ""
+    @Published var smtpPreset = "gmail"
+    @Published var smtpHost = ""
+    @Published var smtpPort = 587
+    @Published var smtpUser = ""
+    @Published var smtpPassword = ""
+    @Published var emailMinMinutes = 10
+    @Published var emailRecovery = true
+    @Published var emailStatus = ""
+    var onMailPasswordChanged: (() -> Void)?
+    private var savedMailPassword = ""
 
     private var autosave: AnyCancellable?
     private var lastSaved = ""
@@ -77,6 +94,21 @@ final class SettingsStore: ObservableObject {
         model = b["model"] as? String ?? ""
         apiKey = Brain.key(for: bp)
         launchAtLogin = SMAppService.mainApp.status == .enabled
+        let e = c["email"] as? [String: Any] ?? [:]
+        emailEnabled = e["enabled"] as? Bool ?? false
+        emailMode = e["mode"] as? String ?? "approve"
+        emailMethod = e["method"] as? String ?? "mailapp"
+        emailTo = e["to"] as? String ?? ""
+        emailCc = e["cc"] as? String ?? ""
+        emailFromName = e["from_name"] as? String ?? ""
+        smtpPreset = e["smtp_preset"] as? String ?? "gmail"
+        smtpHost = e["smtp_host"] as? String ?? ""
+        smtpPort = e["smtp_port"] as? Int ?? 587
+        smtpUser = e["smtp_user"] as? String ?? ""
+        emailMinMinutes = e["min_minutes"] as? Int ?? 10
+        emailRecovery = e["send_recovery"] as? Bool ?? true
+        smtpPassword = Keychain.get("smtp_password") ?? ""
+        savedMailPassword = smtpPassword
     }
 
     private func values() -> [String: Any] {
@@ -89,12 +121,16 @@ final class SettingsStore: ObservableObject {
             "devices": ["alert_new": newDeviceAlerts],
             "speedtest": ["auto_daily": dailySpeedTest, "hour": speedHour],
             "brain": ["provider": brainProvider, "base_url": baseURL, "model": model],
+            "email": ["enabled": emailEnabled, "mode": emailMethod == "smtp" ? emailMode : "approve", "method": emailMethod,
+                      "to": emailTo, "cc": emailCc, "from_name": emailFromName, "smtp_preset": smtpPreset,
+                      "smtp_host": smtpHost, "smtp_port": smtpPort, "smtp_user": smtpUser,
+                      "min_minutes": emailMinMinutes, "send_recovery": emailRecovery],
         ]
     }
 
     private func snapshot() -> String {
         let d = (try? JSONSerialization.data(withJSONObject: values(), options: [.sortedKeys])) ?? Data()
-        return String(decoding: d, as: UTF8.self) + "|" + brainProvider + "|" + apiKey
+        return String(decoding: d, as: UTF8.self) + "|" + brainProvider + "|" + apiKey + "|" + smtpPassword
     }
 
     func save() {
@@ -103,6 +139,11 @@ final class SettingsStore: ObservableObject {
         lastSaved = snap
         Config.update(values())
         if !["none", "auto", "hermes"].contains(brainProvider) { Keychain.set(Brain.account(brainProvider), apiKey) }
+        if smtpPassword != savedMailPassword {
+            Keychain.set("smtp_password", smtpPassword)
+            savedMailPassword = smtpPassword
+            onMailPasswordChanged?()      // the background engine needs it for automatic sending
+        }
         onSaved?()
     }
 
@@ -112,6 +153,26 @@ final class SettingsStore: ObservableObject {
         } catch {}
         launchAtLogin = SMAppService.mainApp.status == .enabled
         Config.update(["launch_at_login": launchAtLogin])
+    }
+
+    func testEmail() {
+        save()
+        emailStatus = "Sending a test email…"
+        runEngine(["email", "test", "--json"]) { out in
+            if let j = lastJSON(out) {
+                self.emailStatus = ((j["ok"] as? Bool) == true ? "✅ " : "⚠️ ") + ((j["speak"] as? String) ?? "")
+            } else {
+                self.emailStatus = "⚠️ Engine did not answer."
+            }
+        }
+    }
+
+    func previewEmail() {
+        save()
+        runEngine(["email", "preview", "--json"]) { out in
+            guard let j = lastJSON(out) else { return }
+            openMailDraft(to: self.emailTo, cc: self.emailCc, subject: (j["subject"] as? String) ?? "", body: (j["body"] as? String) ?? "")
+        }
     }
 
     func testBrain() {
@@ -125,6 +186,28 @@ final class SettingsStore: ObservableObject {
             }
         }
     }
+}
+
+func mailHelp(_ preset: String) -> String {
+    switch preset {
+    case "gmail": return "Google needs an App Password: Google Account > Security > 2-Step Verification > App passwords. Your normal password will not work."
+    case "outlook": return "Use your Microsoft password or an app password. Some company accounts block this; then choose \"From my Mail app\"."
+    case "icloud": return "Create an app-specific password at account.apple.com > Sign-In and Security."
+    case "yahoo": return "Create an app password in Yahoo Account Security."
+    case "zoho": return "Use an application-specific password from Zoho Accounts > Security."
+    default: return "Ask your email provider for the SMTP server name. Port 587 (STARTTLS) or 465 (SSL)."
+    }
+}
+
+/// Opens a ready-to-send email in the user's default mail app. No password needed; the user presses Send.
+func openMailDraft(to: String, cc: String, subject: String, body: String) {
+    var c = URLComponents()
+    c.scheme = "mailto"
+    c.path = to.replacingOccurrences(of: " ", with: "")
+    var q = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
+    if !cc.isEmpty { q.append(URLQueryItem(name: "cc", value: cc.replacingOccurrences(of: " ", with: ""))) }
+    c.queryItems = q
+    if let u = c.url { NSWorkspace.shared.open(u) }
 }
 
 struct SpeciesPicker: View {
@@ -244,6 +327,56 @@ struct SettingsView: View {
             .tabItem { Text("Brain") }
 
             Form {
+                Toggle("Email a problem report when the network breaks", isOn: $st.emailEnabled)
+                Group {
+                    TextField("Send to", text: $st.emailTo, prompt: Text("helpdesk@yourprovider.com"))
+                    TextField("Cc (optional)", text: $st.emailCc, prompt: Text("you@example.com"))
+                    Stepper("Wait \(st.emailMinMinutes) min before reporting", value: $st.emailMinMinutes, in: 2...120)
+                    Toggle("Send a short \"resolved\" email when it's fixed", isOn: $st.emailRecovery)
+                    Picker("Send it", selection: $st.emailMethod) {
+                        Text("From my Mail app (I press Send, no password)").tag("mailapp")
+                        Text("Directly (Gmail, Outlook, iCloud, Yahoo, Zoho, other)").tag("smtp")
+                    }
+                    if st.emailMethod == "smtp" {
+                        Picker("When", selection: $st.emailMode) {
+                            Text("Ask me first (recommended)").tag("approve")
+                            Text("Automatic for outages, ask for the rest").tag("auto_critical")
+                            Text("Always automatic").tag("auto")
+                        }
+                        Picker("Mail service", selection: $st.smtpPreset) {
+                            Text("Gmail / Google Workspace").tag("gmail")
+                            Text("Outlook / Microsoft 365").tag("outlook")
+                            Text("iCloud Mail").tag("icloud")
+                            Text("Yahoo Mail").tag("yahoo")
+                            Text("Zoho Mail").tag("zoho")
+                            Text("Other server").tag("custom")
+                        }
+                        if st.smtpPreset == "custom" {
+                            HStack {
+                                TextField("Server", text: $st.smtpHost, prompt: Text("smtp.example.com"))
+                                TextField("Port", value: $st.smtpPort, format: .number.grouping(.never)).frame(width: 60)
+                            }
+                        }
+                        TextField("Your email address", text: $st.smtpUser, prompt: Text("you@example.com"))
+                        SecureField("App password (stored in your Keychain)", text: $st.smtpPassword)
+                        TextField("Sender name (optional)", text: $st.emailFromName, prompt: Text(st.petName))
+                        Text(mailHelp(st.smtpPreset)).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack {
+                        Button("Preview a report", action: st.previewEmail)
+                        if st.emailMethod == "smtp" { Button("Send a test email", action: st.testEmail) }
+                        Text(st.emailStatus).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .disabled(!st.emailEnabled)
+                Text("The report has the time, place, signal, router and internet measurements, so whoever looks after the network "
+                     + "can act without asking questions. At most one report per problem, and never more than 4 a day.")
+                    .font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding()
+            .tabItem { Text("Email") }
+
+            Form {
                 LabeledContent("Data folder") { Button("Open", action: openData) }
                 LabeledContent("Telemetry") { Button("Export last 7 days as CSV", action: exportCSV) }
                 LabeledContent("Reset") { Button("Erase all data…", role: .destructive, action: resetData) }
@@ -264,7 +397,7 @@ struct SettingsView: View {
             .padding()
             .tabItem { Text("About") }
         }
-        .frame(width: 580, height: 560)
+        .frame(width: 600, height: 600)
         .onDisappear { st.save() }
     }
 }

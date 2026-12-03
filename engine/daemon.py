@@ -19,6 +19,7 @@ import traceback
 import core as C
 import extras as X
 import tools as T
+import mailer as M
 
 SEV = {"CALM": 0, "SNIFFING": 1, "AGITATED": 2, "SICK": 3, "CRITICAL": 4}
 
@@ -301,6 +302,13 @@ class Daemon:
             "muted": C.MUTE_FLAG.exists(),
             "updated_at": C.now_iso(now),
         }
+        try:
+            if not hasattr(self, "mailwatch"):
+                self.mailwatch = M.Watcher()
+            state["email"] = self.mailwatch.tick(cfg, new_mood, cur_finding if new_mood != "CALM" else None, state)
+        except Exception:
+            with open(C.DATA / "daemon_errors.log", "a") as f:
+                f.write("%s mailer\n%s\n" % (C.now_iso(), traceback.format_exc()))
         state.update(pet_species=cfg.get("pet_species", "dog"), level=self.progress.get("level", 1),
                      xp=self.progress.get("xp", 0), level_progress=self.progress.get("level_progress", 0),
                      site_name=cfg.get("site_name"), provider_name=cfg.get("provider_name"), app_version=C.APP_VERSION)

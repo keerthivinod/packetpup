@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 APP_NAME = "PacketPup"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 ENGINE_DIR = Path(__file__).resolve().parent
 
 

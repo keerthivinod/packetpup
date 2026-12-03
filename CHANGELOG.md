@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 beta 2 (2026-12-03)
+- New "IT guy" character, hand-animated in code: idles with coffee and phone, startles, paces and scratches his head
+  while investigating, gets an "aha" bulb, writes the report at his desk, sends it, waits, gets frustrated if it
+  drags on, celebrates the fix. Reacts to talking, patting and dragging. The 10 animals remain.
+- Problem reports by email: after a serious problem lasts (10 min by default) the pet writes an email with time,
+  place and measurements, plus a "resolved" follow-up. Review on the dashboard, open in your Mail app, or send
+  directly via Gmail, Outlook, iCloud, Yahoo, Zoho or any SMTP server (ask first / automatic for outages / always).
+  One report per problem, 6 h cooldown, at most 4 a day. App password kept in the Keychain.
+- AI brain presets: Google Gemini, ChatGPT, Claude, OpenRouter (key per provider, automatic model choice with
+  fallback, real test), Ollama, Hermes, custom server.
+- Settings save instantly and on quit.
+
 ## 1.0.0 (2026-11-29)
 First public release.
 - Desktop pet with 5 network moods, 10 species, wandering, petting, levels and 10 achievements.
